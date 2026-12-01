@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://padzaprogramer.github.io/AS-Group-PVC-Ni-/sitemap.xml

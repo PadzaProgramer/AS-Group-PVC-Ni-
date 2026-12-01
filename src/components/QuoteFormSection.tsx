@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  createReferenceCode,
+  isQuoteSendingConfigured,
+  sendQuote,
+} from '../lib/sendQuote';
+import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
@@ -7,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   FileImage,
+  Loader2,
   MapPin,
   MessageCircle,
   Phone,
@@ -93,6 +99,11 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
     dimensions: string;
     fileName?: string;
   } | null>(null);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Honeypot: pravi korisnik ga nikad ne vidi ni ne popuni.
+  const [botcheck, setBotcheck] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const formHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -250,7 +261,7 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const step1Valid = validateStep1();
@@ -285,21 +296,52 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
       return;
     }
 
-    const code = `AS-${Math.floor(1000 + Math.random() * 9000)}`;
-    setSubmittedRef(code);
-    setSubmittedSummary({
+    // Honeypot je popunjen -> bot. Pravimo se da je sve u redu i ne saljemo nista.
+    if (botcheck.trim() !== '') {
+      return;
+    }
+
+    const code = createReferenceCode();
+    const summary = {
       categories: [...selectedCategories],
       fullName: values.fullName.trim(),
       phone: values.phone.trim(),
       location: values.location.trim(),
       dimensions: values.dimensions.trim(),
       fileName: attachedFile?.name,
+    };
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    const result = await sendQuote({
+      referenceCode: code,
+      categories: summary.categories,
+      fullName: summary.fullName,
+      phone: summary.phone,
+      location: summary.location,
+      dimensions: summary.dimensions,
+      attachmentName: summary.fileName,
     });
+
+    setIsSubmitting(false);
+
+    if (!result.ok) {
+      // Unos ostaje netaknut da korisnik moze da proba ponovo bez ponovnog kucanja.
+      setSubmitError(result.message);
+      return;
+    }
+
+    // Ekran potvrde se prikazuje samo kada je servis potvrdio prijem.
+    setSubmittedRef(code);
+    setSubmittedSummary(summary);
   };
 
   const handleResetForm = () => {
     setSubmittedRef(null);
     setSubmittedSummary(null);
+    setSubmitError(null);
+    setBotcheck('');
     setStep(1);
     setValues({
       fullName: '',
@@ -500,6 +542,33 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate>
+                  {/* Honeypot: skriveno od korisnika i od citaca ekrana, botovi ga popunjavaju. */}
+                  <div aria-hidden="true" className="absolute left-[-9999px] top-auto h-px w-px overflow-hidden">
+                    <label htmlFor="botcheck">Ne popunjavajte ovo polje</label>
+                    <input
+                      id="botcheck"
+                      name="botcheck"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={botcheck}
+                      onChange={(e) => setBotcheck(e.target.value)}
+                    />
+                  </div>
+
+                  {!isQuoteSendingConfigured() && (
+                    <p
+                      role="status"
+                      className="mb-6 rounded-md border border-[#F59E0B]/40 bg-[#FFFBEB] px-4 py-3 text-[13.5px] leading-[1.6] text-[#92400E]"
+                    >
+                      <strong className="font-semibold">Demo:</strong> slanje upita još nije
+                      podešeno na ovoj verziji sajta. Za stvaran upit pozovite{' '}
+                      <a href={CONTACT.phoneHref} className="font-semibold underline underline-offset-2 tabular-nums">
+                        {CONTACT.phoneDisplay}
+                      </a>{' '}
+                      ili pišite na Viber.
+                    </p>
+                  )}
                   {/* Multi-Step Indicator Bar */}
                   <div className="mb-7 pb-5 border-b border-[#E2E8F0] flex items-center justify-between gap-4">
                     <div className="flex items-center gap-2 sm:gap-3">
@@ -914,6 +983,24 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
                         )}
                       </div>
 
+                      {submitError && (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-3 rounded-md border border-[#DC2626]/35 bg-[#FEF2F2] px-4 py-3.5"
+                        >
+                          <AlertCircle
+                            className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#DC2626]"
+                            aria-hidden="true"
+                          />
+                          <div className="text-[13.5px] leading-[1.6] text-[#991B1B]">
+                            <p>{submitError}</p>
+                            <p className="mt-1">
+                              Vaši podaci su ostali upisani — možete samo ponovo pritisnuti dugme.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Step 2 Buttons */}
                       <div className="pt-2 flex flex-col-reverse sm:flex-row gap-3">
                         <button
@@ -927,10 +1014,21 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
 
                         <button
                           type="submit"
-                          className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-[#0088CC] px-6 py-3.5 text-[15px] font-semibold text-white hover:bg-[#0072AC] active:scale-[0.99] transition-all duration-150 cursor-pointer shadow-[0_6px_20px_-6px_rgba(0,136,204,0.45)]"
+                          disabled={isSubmitting}
+                          aria-busy={isSubmitting}
+                          className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-[#0088CC] px-6 py-3.5 text-[15px] font-semibold text-white hover:bg-[#0072AC] active:scale-[0.99] transition-all duration-150 cursor-pointer shadow-[0_6px_20px_-6px_rgba(0,136,204,0.45)] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:bg-[#0088CC] disabled:active:scale-100"
                         >
-                          <span>Pošalji zahtev za besplatnu ponudu</span>
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                          {isSubmitting ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                              <span>Šaljemo zahtev…</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Pošalji zahtev za besplatnu ponudu</span>
+                              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                            </>
+                          )}
                         </button>
                       </div>
                     </div>

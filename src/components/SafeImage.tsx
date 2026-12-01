@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
+import type { ResponsiveImage } from '../data/images';
 
 interface SafeImageProps {
-  src: string;
+  /** Responsive slika iz IMAGES — nosi src, srcSet i intrinsične dimenzije. */
+  image: ResponsiveImage;
   alt: string;
+  /** CSS širina slike po prelomnim točkama; bez nje pretraživač pretpostavlja 100vw. */
+  sizes?: string;
   className?: string;
   loading?: 'eager' | 'lazy';
   fallbackTitle?: string;
 }
 
 export const SafeImage: React.FC<SafeImageProps> = ({
-  src,
+  image,
   alt,
+  sizes,
   className = '',
   loading = 'lazy',
   fallbackTitle,
@@ -53,10 +58,16 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={image.src}
+      srcSet={image.srcSet}
+      sizes={sizes}
+      width={image.width}
+      height={image.height}
       alt={alt}
       loading={loading}
-      referrerPolicy="no-referrer"
+      // Glavna slika prvog ekrana treba da krene odmah; ostale ne otimaju propusni opseg.
+      fetchPriority={loading === 'eager' ? 'high' : undefined}
+      decoding={loading === 'eager' ? 'sync' : 'async'}
       onError={() => setHasError(true)}
       className={className}
     />

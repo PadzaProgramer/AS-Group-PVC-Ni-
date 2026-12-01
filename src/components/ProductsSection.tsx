@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
-import { PRODUCTS, QuoteCategory } from '../data/siteData';
+import { PRODUCTS, QuoteCategory, SIZES } from '../data/siteData';
 import { SafeImage } from './SafeImage';
 
 interface ProductsSectionProps {
@@ -37,7 +37,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0F2C59]/5">
                 <SafeImage
-                  src={product.image}
+                  image={product.image}
+                  sizes={SIZES.card}
                   alt={product.imageAlt}
                   fallbackTitle={product.title}
                   className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"

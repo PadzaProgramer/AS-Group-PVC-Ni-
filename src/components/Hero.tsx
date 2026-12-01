@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, Check, MessageCircle } from 'lucide-react';
-import { CONTACT, IMAGES } from '../data/siteData';
+import { CONTACT, IMAGES, SIZES } from '../data/siteData';
 import { SafeImage } from './SafeImage';
 
 interface HeroProps {
@@ -16,7 +16,8 @@ export const Hero: React.FC<HeroProps> = ({ onScheduleMeasurement }) => {
       {/* Full-bleed architectural photography with measured directional navy scrim */}
       <div className="absolute inset-0">
         <SafeImage
-          src={IMAGES.hero}
+          image={IMAGES.hero}
+          sizes={SIZES.hero}
           alt="Moderna dnevna soba sa belim Weiss Profil PVC prozorima i balkonskim vratima u Nišu"
           loading="eager"
           className="h-full w-full object-cover object-center"
@@ -44,7 +45,7 @@ export const Hero: React.FC<HeroProps> = ({ onScheduleMeasurement }) => {
             </p>
 
             <h1 className="font-display text-[clamp(2.15rem,4.1vw,3.55rem)] font-bold leading-[1.12] tracking-[-0.025em] text-white">
-              PVC stolarija po meri u Nišu — Vrhunska izolacija bez kompromisa.
+              PVC prozori, vrata, roletne i komarnici po meri u Nišu
             </h1>
 
             <p className="mt-6 max-w-xl text-[16px] sm:text-[17px] leading-[1.65] text-slate-200/95">

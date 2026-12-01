@@ -7,13 +7,7 @@ import {
   MapPin,
   X,
 } from 'lucide-react';
-import {
-  GALLERY_FILTERS,
-  GALLERY_ITEMS,
-  GalleryFilter,
-  GalleryItem,
-  QuoteCategory,
-} from '../data/siteData';
+import { GALLERY_FILTERS, GALLERY_ITEMS, GalleryFilter, GalleryItem, QuoteCategory, SIZES } from '../data/siteData';
 import { SafeImage } from './SafeImage';
 
 interface GallerySectionProps {
@@ -142,7 +136,8 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F4F6F8]">
                 <SafeImage
-                  src={item.image}
+                  image={item.image}
+                  sizes={SIZES.card}
                   alt={item.imageAlt}
                   fallbackTitle={item.title}
                   className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
@@ -214,7 +209,8 @@ export const GallerySection: React.FC<GallerySectionProps> = ({
             {/* Image Stage */}
             <div className="relative bg-[#0A1F40] aspect-[4/3] sm:aspect-[16/10] w-full flex items-center justify-center overflow-hidden">
               <SafeImage
-                src={activeItem.image}
+                image={activeItem.image}
+                sizes={SIZES.lightbox}
                 alt={activeItem.imageAlt}
                 fallbackTitle={activeItem.title}
                 loading="eager"

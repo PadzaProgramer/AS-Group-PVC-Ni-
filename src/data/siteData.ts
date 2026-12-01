@@ -1,3 +1,5 @@
+import { IMAGES } from './images';
+import type { ResponsiveImage } from './images';
 export type QuoteCategory =
   | 'PVC prozori'
   | 'Ulazna vrata'
@@ -17,7 +19,7 @@ export interface ProductItem {
   specs: string[];
   description: string;
   ctaLabel: string;
-  image: string;
+  image: ResponsiveImage;
   imageAlt: string;
   quoteCategories: QuoteCategory[];
 }
@@ -30,7 +32,7 @@ export interface GalleryItem {
   material: string;
   categories: Exclude<GalleryFilter, 'Svi radovi'>[];
   quoteCategory: QuoteCategory;
-  image: string;
+  image: ResponsiveImage;
   imageAlt: string;
 }
 
@@ -44,14 +46,11 @@ export const CONTACT = {
   workingHours: 'Pon – Sub: 08:00 – 18:00',
 };
 
-export const IMAGES = {
-  hero: '/src/assets/images/hero_pvc_windows_1796125777610.jpg',
-  tripleWindow: '/src/assets/images/pvc_triple_window_1796125778771.jpg',
-  entryDoor: '/src/assets/images/pvc_entry_door_1796125781808.jpg',
-  aluShutters: '/src/assets/images/alu_shutters_balcony_1796125781216.jpg',
-  pliseScreen: '/src/assets/images/akpa_plise_screen_1796125782699.jpg',
-  panelDoor: '/src/assets/images/pvc_panel_door_1796125784577.jpg',
-};
+// Responsive WebP slike su u ./images.ts; re-eksportujemo ih da uvozi
+// ostaje nepromenjen na mestima koja vec uvoze iz siteData.
+export { SIZES } from './images';
+export { IMAGES };
+export type { ResponsiveImage } from './images';
 
 export const NAV_LINKS = [
   { label: 'Početna', href: '#pocetna' },
@@ -66,7 +65,7 @@ export const TRUST_PILLARS = [
     id: 'weiss',
     title: 'Weiss Profil sistemi',
     description:
-      'Višekomorni PVC profili za maksimalnu uštedu energije i dug vek trajanja.',
+      'Višekomorni PVC profili sa termoprekidom i zaptivanjem u više nivoa.',
   },
   {
     id: 'akpa',
