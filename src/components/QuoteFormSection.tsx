@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  buildMailtoHref,
+  buildQuoteMessage,
   createReferenceCode,
-  isQuoteSendingConfigured,
-  sendQuote,
+  openViberWithMessage,
 } from '../lib/sendQuote';
 import {
   AlertCircle,
@@ -12,7 +13,6 @@ import {
   CheckCircle2,
   Clock,
   FileImage,
-  Loader2,
   MapPin,
   MessageCircle,
   Phone,
@@ -100,8 +100,9 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
     fileName?: string;
   } | null>(null);
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [composedMessage, setComposedMessage] = useState('');
+  const [mailtoHref, setMailtoHref] = useState('');
+  const [copied, setCopied] = useState(false);
   // Honeypot: pravi korisnik ga nikad ne vidi ni ne popuni.
   const [botcheck, setBotcheck] = useState('');
 
@@ -261,7 +262,7 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const step1Valid = validateStep1();
@@ -311,10 +312,7 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
       fileName: attachedFile?.name,
     };
 
-    setIsSubmitting(true);
-    setSubmitError(null);
-
-    const result = await sendQuote({
+    const quote = {
       referenceCode: code,
       categories: summary.categories,
       fullName: summary.fullName,
@@ -322,25 +320,26 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
       location: summary.location,
       dimensions: summary.dimensions,
       attachmentName: summary.fileName,
-    });
+    };
 
-    setIsSubmitting(false);
-
-    if (!result.ok) {
-      // Unos ostaje netaknut da korisnik moze da proba ponovo bez ponovnog kucanja.
-      setSubmitError(result.message);
-      return;
-    }
-
-    // Ekran potvrde se prikazuje samo kada je servis potvrdio prijem.
+    const message = buildQuoteMessage(quote);
+    setComposedMessage(message);
+    setMailtoHref(buildMailtoHref(quote, message));
+    setCopied(false);
     setSubmittedRef(code);
     setSubmittedSummary(summary);
+
+    // Otvara Viber sa vec ukucanom porukom. Ako Viber nije instaliran, nista se
+    // ne desi -- zato ekran potvrde uvek nudi i kopiranje teksta i imejl.
+    openViberWithMessage(message);
   };
 
   const handleResetForm = () => {
     setSubmittedRef(null);
     setSubmittedSummary(null);
-    setSubmitError(null);
+    setComposedMessage('');
+    setMailtoHref('');
+    setCopied(false);
     setBotcheck('');
     setStep(1);
     setValues({
@@ -461,19 +460,19 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
                     </div>
                     <div>
                       <p className="font-mono text-[12.5px] font-semibold text-emerald-700 tabular-nums">
-                        Zahtev uspešno primljen · Broj upita: {submittedRef}
+                        Poruka je spremna · Broj upita: {submittedRef}
                       </p>
                       <h3 className="mt-1.5 font-display text-[22px] font-bold text-[#0F2C59]">
-                        Hvala vam, {submittedSummary.fullName}!
+                        Još jedan korak, {submittedSummary.fullName}
                       </h3>
                       <p className="mt-2 text-[15px] leading-[1.6] text-[#4A4E54]">
-                        Vaš zahtev za besplatnu ponudu je zabeležen. Pozvaćemo
-                        vas na broj{' '}
+                        Otvorili smo Viber sa već napisanom porukom —
+                        pritisnite <span className="font-semibold text-[#0F2C59]">Pošalji</span>{' '}
+                        i javljamo vam se na broj{' '}
                         <span className="font-semibold text-[#0F2C59] tabular-nums">
                           {submittedSummary.phone}
                         </span>{' '}
-                        u najkraćem roku radi procene i dogovora oko termina za
-                        merenje.
+                        radi procene i dogovora oko merenja.
                       </p>
                     </div>
                   </div>
@@ -512,22 +511,64 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
                     )}
                   </div>
 
-                  <div className="mt-6 flex flex-col sm:flex-row gap-3">
-                    <a
-                      href={CONTACT.phoneHref}
-                      className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-[#0F2C59] px-5 py-3 text-[14.5px] font-semibold text-white hover:bg-[#0A1F40] transition-colors tabular-nums whitespace-nowrap"
+                  <div className="mt-6 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                    <p className="text-[13px] font-semibold text-[#0F2C59]">
+                      Vaša poruka
+                    </p>
+                    <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-[13.5px] leading-[1.6] text-[#1E293B]">
+                      {composedMessage}
+                    </pre>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(composedMessage);
+                          setCopied(true);
+                        } catch {
+                          // Neki pretrazivaci odbijaju pristup ostavi; tekst je ionako vidljiv iznad.
+                          setCopied(false);
+                        }
+                      }}
+                      className="mt-3 inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0F2C59] hover:bg-[#F4F6F8] transition-colors cursor-pointer"
                     >
-                      <Phone className="h-4 w-4 text-sky-300" aria-hidden="true" />
-                      <span>Pozovi odmah ({CONTACT.phoneDisplay})</span>
-                    </a>
+                      {copied ? (
+                        <>
+                          <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                          <span>Kopirano</span>
+                        </>
+                      ) : (
+                        <span>Kopiraj tekst poruke</span>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="mt-4 flex flex-col sm:flex-row gap-3">
                     <a
                       href={CONTACT.viberHref}
                       className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-[#0088CC] px-5 py-3 text-[14.5px] font-semibold text-white hover:bg-[#0072AC] transition-colors whitespace-nowrap"
                     >
                       <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                      <span>Pošalji sliku na Viber</span>
+                      <span>Otvori Viber ponovo</span>
+                    </a>
+                    <a
+                      href={CONTACT.phoneHref}
+                      className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-[#0F2C59] px-5 py-3 text-[14.5px] font-semibold text-white hover:bg-[#0A1F40] transition-colors tabular-nums whitespace-nowrap"
+                    >
+                      <Phone className="h-4 w-4 text-sky-300" aria-hidden="true" />
+                      <span>Pozovi ({CONTACT.phoneDisplay})</span>
                     </a>
                   </div>
+
+                  <p className="mt-3 text-[13px] leading-[1.6] text-[#4A4E54]">
+                    Nemate Viber na ovom uređaju?{' '}
+                    <a
+                      href={mailtoHref}
+                      className="font-semibold text-[#0088CC] underline decoration-[#0088CC]/50 underline-offset-2 hover:text-[#0F2C59]"
+                    >
+                      Pošaljite isti tekst imejlom
+                    </a>
+                    .
+                  </p>
 
                   <div className="mt-5 pt-5 border-t border-[#E2E8F0] flex justify-end">
                     <button
@@ -556,19 +597,6 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
                     />
                   </div>
 
-                  {!isQuoteSendingConfigured() && (
-                    <p
-                      role="status"
-                      className="mb-6 rounded-md border border-[#F59E0B]/40 bg-[#FFFBEB] px-4 py-3 text-[13.5px] leading-[1.6] text-[#92400E]"
-                    >
-                      <strong className="font-semibold">Demo:</strong> slanje upita još nije
-                      podešeno na ovoj verziji sajta. Za stvaran upit pozovite{' '}
-                      <a href={CONTACT.phoneHref} className="font-semibold underline underline-offset-2 tabular-nums">
-                        {CONTACT.phoneDisplay}
-                      </a>{' '}
-                      ili pišite na Viber.
-                    </p>
-                  )}
                   {/* Multi-Step Indicator Bar */}
                   <div className="mb-7 pb-5 border-b border-[#E2E8F0] flex items-center justify-between gap-4">
                     <div className="flex items-center gap-2 sm:gap-3">
@@ -983,23 +1011,6 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
                         )}
                       </div>
 
-                      {submitError && (
-                        <div
-                          role="alert"
-                          className="flex items-start gap-3 rounded-md border border-[#DC2626]/35 bg-[#FEF2F2] px-4 py-3.5"
-                        >
-                          <AlertCircle
-                            className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#DC2626]"
-                            aria-hidden="true"
-                          />
-                          <div className="text-[13.5px] leading-[1.6] text-[#991B1B]">
-                            <p>{submitError}</p>
-                            <p className="mt-1">
-                              Vaši podaci su ostali upisani — možete samo ponovo pritisnuti dugme.
-                            </p>
-                          </div>
-                        </div>
-                      )}
 
                       {/* Step 2 Buttons */}
                       <div className="pt-2 flex flex-col-reverse sm:flex-row gap-3">
@@ -1014,21 +1025,10 @@ export const QuoteFormSection: React.FC<QuoteFormSectionProps> = ({
 
                         <button
                           type="submit"
-                          disabled={isSubmitting}
-                          aria-busy={isSubmitting}
-                          className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-[#0088CC] px-6 py-3.5 text-[15px] font-semibold text-white hover:bg-[#0072AC] active:scale-[0.99] transition-all duration-150 cursor-pointer shadow-[0_6px_20px_-6px_rgba(0,136,204,0.45)] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:bg-[#0088CC] disabled:active:scale-100"
+                          className="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-[#0088CC] px-6 py-3.5 text-[15px] font-semibold text-white hover:bg-[#0072AC] active:scale-[0.99] transition-all duration-150 cursor-pointer shadow-[0_6px_20px_-6px_rgba(0,136,204,0.45)]"
                         >
-                          {isSubmitting ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                              <span>Šaljemo zahtev…</span>
-                            </>
-                          ) : (
-                            <>
-                              <span>Pošalji zahtev za besplatnu ponudu</span>
-                              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                            </>
-                          )}
+                          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                          <span>Pripremi upit i otvori Viber</span>
                         </button>
                       </div>
                     </div>

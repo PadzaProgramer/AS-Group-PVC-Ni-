@@ -7,7 +7,6 @@ roletne i AKPA plise komarnici. React + TypeScript + Tailwind, build kroz Vite.
 
 ```bash
 npm install
-cp .env.example .env.local   # upišite Web3Forms ključ, vidi ispod
 npm run dev                  # http://localhost:3000
 ```
 
@@ -21,25 +20,21 @@ npm run preview  # posluži dist/ lokalno, kao u produkciji
 
 ## Forma za upit
 
-GitHub Pages je statični hosting i ne može sam poslati imejl, pa upit ide kroz
-[Web3Forms](https://web3forms.com), koji ga prosleđuje na adresu vezanu za ključ.
+GitHub Pages je statični hosting i ne može sam poslati imejl. Umesto servisa
+posrednika, forma sastavi poruku i otvori je u Viberu na broj firme — kupac
+samo pritisne „Pošalji".
 
-Ključ se postavlja kao `VITE_WEB3FORMS_KEY`:
+**Nema ključeva, naloga ni spoljnih servisa.** Nema šta da istekne, da promeni
+uslove ili da prestane da radi. Nema ni mesečnog ograničenja broja upita.
 
-- lokalno u `.env.local`
-- na GitHubu: **Settings → Secrets and variables → Actions → New repository secret**
+Ekran potvrde ne tvrdi da je upit primljen, jer u tom trenutku još nije poslat.
+Pokazuje tekst poruke, dugme za kopiranje, dugme za ponovno otvaranje Vibera i
+imejl rezervu za uređaje bez Vibera.
 
-Ključ je javan po dizajnu i završava u JS fajlu na sajtu. Ne daje pristup nalogu
-i ne može se iskoristiti za čitanje poslatih upita. Zaštita od spama je honeypot
-polje. Bez ključa sajt radi, ali forma nosi oznaku „Demo" i ne šalje upite.
+Fotografije kupac šalje kao sledeću poruku u Viberu; ako je priložio fajl u
+formi, poruka to i najavljuje.
 
-Poruka o uspehu se prikazuje **samo** kada Web3Forms potvrdi prijem. Kod greške
-unos ostaje u formi i korisnik može ponovo da pošalje.
-
-Besplatni plan nosi 250 upita mesečno i **ne podržava priloge**. Zato se
-fotografija ne otprema sa forme: u imejlu stoji da klijent ima fotografiju, a na
-ekranu potvrde dobija dugme da je pošalje na Viber. Ako prilozi u imejlu postanu
-potrebni, treba Web3Forms Pro ili drugi servis — menja se samo `src/lib/sendQuote.ts`.
+Sve je u `src/lib/sendQuote.ts` — tekst poruke, Viber link i imejl rezerva.
 
 ## Slike
 

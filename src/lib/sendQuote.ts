@@ -1,23 +1,15 @@
 /**
- * Slanje upita sa forme.
+ * Slanje upita bez ijednog spoljnog servisa.
  *
- * GitHub Pages je statični hosting — nema server koji bi poslao imejl, pa upit
- * ide kroz Web3Forms, koji ga prosleđuje na adresu vezanu za pristupni ključ.
+ * Sajt stoji na GitHub Pages — statični hosting, nema servera koji bi poslao
+ * imejl. Umesto da se oslanjamo na servis posrednik (koji traži ključ, nalog
+ * ili potvrdu adrese, i može da istekne ili promeni uslove), forma sastavi
+ * poruku i otvori je u Viberu na broj firme. Kupac samo pritisne „Pošalji".
  *
- * Ključ JESTE javan i to je po dizajnu: Web3Forms ključevi su namenjeni da stoje
- * u HTML-u na klijentu. Ne daje pristup nijednom nalogu i ne može se zloupotrebiti
- * za čitanje poslatih upita. Zaštita od spama je honeypot polje `botcheck`.
- *
- * Zamena servisa: promenite samo ENDPOINT i telo u `buildPayload`.
+ * Nema ključeva, naloga, ni zavisnosti koje mogu da prestanu da rade.
  */
 
-const ENDPOINT = 'https://api.web3forms.com/submit';
-
-/**
- * Pristupni ključ se postavlja kao VITE_WEB3FORMS_KEY u okruženju za build.
- * Lokalno: .env.local — na GitHubu: Settings → Secrets and variables → Actions.
- */
-const ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_KEY ?? '';
+import { CONTACT } from '../data/siteData';
 
 export interface QuotePayload {
   referenceCode: string;
@@ -26,84 +18,48 @@ export interface QuotePayload {
   phone: string;
   location: string;
   dimensions: string;
-  /** Samo ime fajla — sadržaj se ne šalje; klijent fotografiju šalje na Viber. */
   attachmentName?: string;
 }
 
-export type SendResult =
-  | { ok: true }
-  | { ok: false; reason: 'not-configured' | 'network' | 'rejected'; message: string };
+/** Tekst poruke koji kupac šalje firmi — isti za Viber, kopiranje i imejl. */
+export function buildQuoteMessage(quote: QuotePayload): string {
+  const redovi = [
+    `Upit sa sajta — ${quote.referenceCode}`,
+    '',
+    `Ime: ${quote.fullName}`,
+    `Telefon: ${quote.phone}`,
+    `Mesto ugradnje: ${quote.location}`,
+    `Proizvodi: ${quote.categories.join(', ')}`,
+  ];
 
-const buildPayload = (quote: QuotePayload) => ({
-  access_key: ACCESS_KEY,
-  subject: `Novi upit sa sajta — ${quote.referenceCode} — ${quote.location}`,
-  from_name: 'Sajt AS GROUP PVC',
-  // Da odgovor sa imejla ide klijentu nije moguće jer ne tražimo njegov imejl;
-  // kontakt je telefon, pa ga stavljamo prvi u telu poruke.
-  'Broj upita': quote.referenceCode,
-  'Ime i prezime': quote.fullName,
-  Telefon: quote.phone,
-  'Mesto ugradnje': quote.location,
-  Proizvodi: quote.categories.join(', '),
-  'Dimenzije / opis': quote.dimensions || '(nije popunjeno)',
-  Fotografija: quote.attachmentName
-    ? `Klijent ima fotografiju "${quote.attachmentName}" — stiže na Viber`
-    : '(nema)',
-  botcheck: '',
-});
-
-export const isQuoteSendingConfigured = (): boolean => ACCESS_KEY.length > 0;
-
-export async function sendQuote(quote: QuotePayload): Promise<SendResult> {
-  if (!isQuoteSendingConfigured()) {
-    return {
-      ok: false,
-      reason: 'not-configured',
-      message:
-        'Slanje upita još nije podešeno na ovom sajtu. Pozovite nas ili pišite na Viber.',
-    };
+  if (quote.dimensions) {
+    redovi.push(`Dimenzije / opis: ${quote.dimensions}`);
+  }
+  if (quote.attachmentName) {
+    redovi.push('', 'Fotografiju šaljem u sledećoj poruci.');
   }
 
-  let response: Response;
-  try {
-    response = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(buildPayload(quote)),
-    });
-  } catch {
-    return {
-      ok: false,
-      reason: 'network',
-      message:
-        'Upit nije poslat — izgleda da nema internet veze. Probajte ponovo ili nas pozovite.',
-    };
-  }
-
-  // Poruku o uspehu prikazujemo isključivo kada servis potvrdi prijem.
-  let body: { success?: boolean; message?: string } = {};
-  try {
-    body = await response.json();
-  } catch {
-    // Servis je vratio nešto što nije JSON — tretiramo kao neuspeh.
-  }
-
-  if (!response.ok || body.success !== true) {
-    return {
-      ok: false,
-      reason: 'rejected',
-      message:
-        'Upit nije mogao biti poslat. Probajte ponovo, ili nas pozovite — odgovaramo odmah.',
-    };
-  }
-
-  return { ok: true };
+  return redovi.join('\n');
 }
 
-/** Referentni broj koji vidi i klijent i firma u imejlu. */
+/**
+ * Otvara Viber sa već sastavljenom porukom.
+ *
+ * Viber ne prima broj primaoca i tekst u istom linku na svim platformama, pa
+ * koristimo `viber://forward`, gde kupac bira AS GROUP iz liste kontakata —
+ * to radi i na Androidu i na iPhoneu.
+ */
+export function openViberWithMessage(message: string): void {
+  window.location.href = `viber://forward?text=${encodeURIComponent(message)}`;
+}
+
+/** Rezerva za desktop bez Vibera: otvara podrazumevani program za imejl. */
+export function buildMailtoHref(quote: QuotePayload, message: string): string {
+  const naslov = `Upit sa sajta — ${quote.referenceCode} — ${quote.location}`;
+  return `${CONTACT.emailHref}?subject=${encodeURIComponent(naslov)}&body=${encodeURIComponent(message)}`;
+}
+
+/** Referentni broj koji kupac i firma vide u istoj poruci. */
 export const createReferenceCode = (): string => {
   const now = new Date();
   const stamp = `${String(now.getDate()).padStart(2, '0')}${String(now.getMonth() + 1).padStart(2, '0')}`;
