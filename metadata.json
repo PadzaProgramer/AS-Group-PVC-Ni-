@@ -1,0 +1,6 @@
+{
+  "name": "AS GROUP PVC Niš",
+  "description": "Izrada i profesionalna ugradnja PVC prozora, ulaznih i balkonskih vrata, aluminijumskih roletni i AKPA plise komarnika po meri u Nišu i okolini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
